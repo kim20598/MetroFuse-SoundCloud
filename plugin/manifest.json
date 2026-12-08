@@ -1,7 +1,7 @@
 {
   "id": "metrofuse.soundcloud",
   "name": "SoundCloud",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "author": "MetroFuse",
   "api": "1.2.0",
   "runtime": "javascript",
