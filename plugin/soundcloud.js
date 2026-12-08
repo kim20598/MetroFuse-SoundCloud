@@ -167,8 +167,7 @@ export class SoundCloud {
     
     if (!clientId) {
       const scripts = [...new Set([...html.matchAll(/https:\/\/[a-z0-9-]+\.sndcdn\.com\/[^"'<>!\s]+\.js/gi)].map(item => item[0]))].reverse();
-      // Optimized: only check the last 2 scripts with a shorter timeout to prevent 30s MetroFuse timeout
-      for (let offset = 0; !clientId && offset < Math.min(scripts.length, 2); offset++) {
+      for (let offset = 0; !clientId && offset < Math.min(scripts.length, 3); offset++) {
         const source = await soft(() => this.host.text(scripts[offset], {headers: header, timeoutMs: 5000, maxBytes: 8 * 1024 * 1024}), '');
         const found = clientInfo(source);
         clientId ||= found.clientId;
@@ -176,8 +175,8 @@ export class SoundCloud {
       }
     }
     
-    // Fallback client ID if scraping fails
-    clientId ||= '02gUJC0hH2ct1EGOcYXQIzRFU91c72Ea';
+    // Reliable fallback client ID if scraping fails
+    clientId ||= 'a3e059563d7fd3372b49b37f00a00bcf';
     appVersion ||= '1711222411';
 
     return this.client = {clientId, appVersion, expires: Date.now() + 12 * 60 * 60 * 1000};
@@ -226,11 +225,18 @@ export class SoundCloud {
 
   async login(auth) {
     const token = authToken(auth?.values?.oauth_token ?? auth?.values?.token);
-    if (!token) return {loggedIn: false};
+    if (!token) {
+      throw Error('No OAuth token provided. Please paste a valid token.');
+    }
     const identified = profile => scId(profile) && text(profile?.username);
     let profile = await soft(() => this.request('/me', {}, token));
     if (!identified(profile)) profile = await soft(() => this.request('https://api.soundcloud.com/me', {}, token));
-    if (!identified(profile)) return {loggedIn: false};
+    
+    // Throw an error so MetroFuse shows a popup instead of silently failing
+    if (!identified(profile)) {
+      throw Error('SoundCloud could not verify this token. It may be expired or invalid.');
+    }
+    
     this.collections.clear();
     this.songs.clear();
     this.account = {token, id: scId(profile), name: text(profile.username)};
