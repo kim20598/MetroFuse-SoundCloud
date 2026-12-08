@@ -20,9 +20,10 @@ definePlugin({
   setup(host) {
     provider = new SoundCloud(host);
     host.login({
+      // This creates the manual "Paste" box for the oauth_token
       request: async () => ({
         fields: [{id: 'oauth_token', label: 'SoundCloud OAuth token', secret: true}],
-        instructions: labels.hint,
+        instructions: 'Sign in via WebView, or manually paste your oauth_token from browser cookies.',
       }),
       web: async () => browser,
       ui: async () => ({request: browser, labels}),
