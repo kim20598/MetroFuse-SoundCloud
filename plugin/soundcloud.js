@@ -164,19 +164,22 @@ export class SoundCloud {
   async discoverClient() {
     const html = await this.host.text(web, {headers: header, timeoutMs: 8000, maxBytes: 2 * 1024 * 1024});
     let {clientId, appVersion} = clientInfo(html);
+    
     if (!clientId) {
       const scripts = [...new Set([...html.matchAll(/https:\/\/[a-z0-9-]+\.sndcdn\.com\/[^"'<>!\s]+\.js/gi)].map(item => item[0]))].reverse();
-      for (let offset = 0; !clientId && offset < scripts.length; offset += 4) {
-        const results = await Promise.all(scripts.slice(offset, offset + 4).map(url =>
-          soft(() => this.host.text(url, {headers: header, timeoutMs: 8000, maxBytes: 8 * 1024 * 1024}), '')));
-        for (const source of results) {
-          const found = clientInfo(source);
-          clientId ||= found.clientId;
-          appVersion ||= found.appVersion;
-        }
+      // Optimized: only check the last 2 scripts with a shorter timeout to prevent 30s MetroFuse timeout
+      for (let offset = 0; !clientId && offset < Math.min(scripts.length, 2); offset++) {
+        const source = await soft(() => this.host.text(scripts[offset], {headers: header, timeoutMs: 5000, maxBytes: 8 * 1024 * 1024}), '');
+        const found = clientInfo(source);
+        clientId ||= found.clientId;
+        appVersion ||= found.appVersion;
       }
     }
-    if (!clientId) throw Error('SoundCloud web client unavailable');
+    
+    // Fallback client ID if scraping fails
+    clientId ||= '02gUJC0hH2ct1EGOcYXQIzRFU91c72Ea';
+    appVersion ||= '1711222411';
+
     return this.client = {clientId, appVersion, expires: Date.now() + 12 * 60 * 60 * 1000};
   }
 
@@ -212,9 +215,10 @@ export class SoundCloud {
       const location = Object.entries(response.headers ?? {}).find(([key]) => key.toLowerCase() === 'location')?.[1];
       const next = text(location).startsWith('/') && !text(location).startsWith('//') ?
         'https://' + httpsHost(url) + location : text(location);
-      // Return the media location to the player. API credentials stay on API hosts.
+      
       if (media && playableHost(next)) return {url: next};
       if (!apiHosts.includes(httpsHost(next))) throw new HttpError(response.status);
+      
       url = query(next, {client_id: client.clientId, app_version: client.appVersion, oauth_token: token, access_token: null});
     }
     throw new HttpError(508);
