@@ -14,12 +14,28 @@ concurrency:
 
 jobs:
   release:
-    if: github.ref == 'refs/heads/main'
+    # Prevents infinite loops by ignoring commits made by the bot
+    if: "github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[skip ci]')"
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          persist-credentials: false
+          persist-credentials: true # Changed to true so the action can push the version bump
+
+      - name: Auto-Bump Version
+        id: bump
+        run: |
+          python3 -c "
+          import json
+          from pathlib import Path
+          p = Path('plugin/manifest.json')
+          data = json.loads(p.read_text())
+          v = data['version'].split('.')
+          v[-1] = str(int(v[-1]) + 1)
+          data['version'] = '.'.join(v)
+          p.write_text(json.dumps(data, indent=2) + '\n')
+          print(f'version={data[\"version\"]}')
+          " >> $GITHUB_OUTPUT
 
       - name: Test and package
         run: python3 tooling/build.py --test
@@ -27,6 +43,14 @@ jobs:
       - name: Verify release checksums
         working-directory: dist
         run: sha256sum --check --strict SHA256SUMS
+
+      - name: Commit version bump back to repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add plugin/manifest.json
+          git commit -m "chore: bump version to ${{ steps.bump.outputs.version }} [skip ci]"
+          git push
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -39,14 +63,10 @@ jobs:
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.bump.outputs.version }}
         run: |
-          version=$(python3 -c 'import json, re; v=json.load(open("plugin/manifest.json", encoding="utf-8"))["version"]; assert re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", v); print(v)')
-          tag="v$version"
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "$tag is already published."
-            exit 0
-          fi
+          tag="v$VERSION"
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "SoundCloud $version" --latest \
+            --title "SoundCloud $VERSION" --latest \
             --notes "Import soundcloud.mfp in MetroFuse 10.0.0 Stable on Android or desktop. Requires Plugin API 1.2.0. See the repository README for sign-in and playback setup." \
             dist/soundcloud.mfp dist/SHA256SUMS
