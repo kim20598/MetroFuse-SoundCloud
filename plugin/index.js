@@ -3,7 +3,7 @@ import {SoundCloud} from './soundcloud.js';
 const browser = {
   url: 'https://soundcloud.com/signin',
   cookieUrl: 'https://soundcloud.com/',
-  cookieField: 'token',
+  cookieField: 'oauth_token',
   requiredCookies: ['oauth_token', 'oauth-token', 'soundcloud_oauth_token', 'access_token'],
   allowedHosts: ['soundcloud.com', 'www.soundcloud.com', 'm.soundcloud.com', 'secure.soundcloud.com', 'api-auth.soundcloud.com',
     'accounts.google.com', 'appleid.apple.com', 'www.facebook.com', 'm.facebook.com'],
@@ -21,7 +21,7 @@ definePlugin({
     provider = new SoundCloud(host);
     host.login({
       request: async () => ({
-        fields: [{id: 'token', label: 'SoundCloud OAuth token', secret: true}],
+        fields: [{id: 'oauth_token', label: 'SoundCloud OAuth token', secret: true}],
         instructions: labels.hint,
       }),
       web: async () => browser,
