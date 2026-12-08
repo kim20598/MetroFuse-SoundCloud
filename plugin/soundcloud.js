@@ -185,9 +185,9 @@ export class SoundCloud {
     if (!apiHosts.includes(httpsHost(url))) throw Error('Invalid SoundCloud API endpoint');
     const client = await this.webClient();
     const endpoint = query(url, {...params, client_id: client.clientId, app_version: client.appVersion,
-      app_locale: 'en', oauth_token: null, access_token: null});
+      app_locale: 'en', oauth_token: token, access_token: null});
     try {
-      return await this.readApi(endpoint, client, {...header, ...(token ? {Authorization: 'OAuth ' + token} : {})}, media);
+      return await this.readApi(endpoint, client, {...header, ...(token ? {Authorization: 'OAuth ' + token} : {})}, token, media);
     } catch (error) {
       if (!retry || token || ![401,403].includes(error.status)) throw error;
       if (this.client === client) this.client = null;
@@ -204,7 +204,7 @@ export class SoundCloud {
     }
   }
 
-  async readApi(url, client, headers, media) {
+  async readApi(url, client, headers, token, media) {
     for (let hop = 0; hop < 4; hop++) {
       const response = await this.host.http({url, headers, timeoutMs: 8000, maxBytes: 2 * 1024 * 1024});
       if (response.status >= 200 && response.status < 300) return response.body ? JSON.parse(response.body) : {};
@@ -215,13 +215,13 @@ export class SoundCloud {
       // Return the media location to the player. API credentials stay on API hosts.
       if (media && playableHost(next)) return {url: next};
       if (!apiHosts.includes(httpsHost(next))) throw new HttpError(response.status);
-      url = query(next, {client_id: client.clientId, app_version: client.appVersion, oauth_token: null, access_token: null});
+      url = query(next, {client_id: client.clientId, app_version: client.appVersion, oauth_token: token, access_token: null});
     }
     throw new HttpError(508);
   }
 
   async login(auth) {
-    const token = authToken(auth?.values?.token);
+    const token = authToken(auth?.values?.oauth_token ?? auth?.values?.token);
     if (!token) return {loggedIn: false};
     const identified = profile => scId(profile) && text(profile?.username);
     let profile = await soft(() => this.request('/me', {}, token));
