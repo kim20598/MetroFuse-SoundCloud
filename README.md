@@ -1,6 +1,6 @@
 # MetroFuse SoundCloud
 
-SoundCloud for **MetroFuse 10.0.0 Stable** on Android and desktop, targeting Plugin API 1.2.0. Download the MFP from [GitHub Releases](https://github.com/956tris/MetroFuse-SoundCloud/releases/latest) and import it in the MetroFuse Plugins screen.
+SoundCloud for **MetroFuse 10.0.0 Stable** on Android and desktop, targeting Plugin API 1.2.0. Download the MFP from [GitHub Releases](https://github.com/kim20598/MetroFuse-SoundCloud/releases/latest) and import it in the MetroFuse Plugins screen.
 
 **Account and recommendations.** Open the SoundCloud account screen in MetroFuse and sign in through the built-in WebView. The plugin verifies the captured session before MetroFuse saves it in its credential store. Signed-in Home includes recommendations, stream, likes, and recent plays where SoundCloud exposes them.
 
